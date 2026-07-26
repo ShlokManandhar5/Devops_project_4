@@ -1,21 +1,15 @@
-FROM alpine:3.23.5
-
-RUN apk add --no-cache wget tar
-
-WORKDIR /usr/local
-
-RUN wget https://go.dev/dl/go1.26.5.linux-amd64.tar.gz && \    
-    tar -C /usr/local -xzf go1.26.5.linux-amd64.tar.gz && \
-    rm go1.26.5.linux-amd64.tar.gz
-
-ENV PATH="/usr/local/go/bin:${PATH}"  
+FROM golang:1.26.5-alpine AS builder
 
 WORKDIR /app
 
 COPY main.go .
 
-RUN go build -o app main.go 
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o go-app main.go
 
-EXPOSE 8080 
+FROM scratch
 
-CMD ["./app"]
+COPY --from=builder /app/go-app /go-app
+
+EXPOSE 8080
+
+ENTRYPOINT ["/go-app"]
