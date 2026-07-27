@@ -1,0 +1,63 @@
+pipeline {
+    agent any
+     
+    environment {
+        DOCKER_HUB_USERNAME      = 'shlokmndr'
+        DOCKER_HUB_CREDENTIALS = 'docker-hub-creds'
+        IMAGE_NAME    = 'golang-app'
+        IMAGE_VERSION = "0.0.${BUILD_NUMBER}"
+    }
+    stages {
+        stage('Git checkout') {
+            steps {
+                git branch: 'main', 
+                    url: 'https://github.com/ShlokManandhar5/Devops_project_4.git'
+            }
+        }
+        stage('Making Image') {
+            steps {
+                sh '''
+                    docker build -t ${IMAGE_NAME}:${IMAGE_VERSION} .
+                '''
+            }
+        }
+        stage('Running the container') {
+            steps {
+                sh '''
+                    docker run -d --name=golang -p 9090:8080 ${IMAGE_NAME}:${IMAGE_VERSION}
+                '''
+            }
+        }
+        
+        stage('Pushing to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKER_HUB_CREDENTIALS}",
+                        usernameVariable: 'USERNAME',
+                        passwordVariable: 'PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        echo "$PASSWORD" | docker login -u "$USERNAME" --password-stdin
+                        docker tag ${IMAGE_NAME}:${IMAGE_VERSION} ${USERNAME}/${IMAGE_NAME}:${IMAGE_VERSION}
+                        docker push ${USERNAME}/${IMAGE_NAME}:${IMAGE_VERSION}
+                        docker logout
+                    '''
+                }
+            }
+        }
+        
+        stage('Stopping the container') {
+            steps {
+                sh '''
+                    sleep 120
+                    docker stop golang
+                    docker rm golang
+                    docker rmi ${IMAGE_NAME}:${IMAGE_VERSION}
+                    docker rmi ${DOCKER_HUB_USERNAME}/${IMAGE_NAME}:${IMAGE_VERSION}
+                '''
+            }
+        }
+    }
+}
